@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<style>
+  :root { --ana:#2f4b7c; --yesil:#2e7d32; --kirmizi:#c62828; --zemin:#f3f5f9; --murekkep:#0b2a6b; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; background:var(--zemin); color:#1d2433; font:18px/1.45 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  header { background:var(--ana); color:#fff; padding:14px 16px; font-weight:700; font-size:17px; display:flex; justify-content:space-between; align-items:center; }
+  header small { font-weight:400; opacity:.85; font-size:14px; }
+  main { max-width:720px; margin:0 auto; padding:16px; }
+  .kart { background:#fff; border-radius:14px; padding:18px 16px; box-shadow:0 1px 3px rgba(0,0,0,.08); margin-bottom:14px; }
+  h1 { font-size:22px; margin:0 0 6px; }
+  p { margin:8px 0; }
+  .adim { color:#5b6577; font-size:14px; font-weight:600; letter-spacing:.3px; margin-bottom:4px; }
+  .btn { display:block; width:100%; min-height:56px; border:0; border-radius:12px; background:var(--ana); color:#fff; font-size:19px; font-weight:700; margin-top:14px; cursor:pointer; text-align:center; text-decoration:none; line-height:56px; padding:0 12px; }
+  .btn:disabled { background:#9aa6bb; }
+  .btn.ikincil { background:#fff; color:var(--ana); border:2px solid var(--ana); line-height:52px; }
+  .btn.yesil { background:var(--yesil); }
+  .link { display:block; text-align:center; color:var(--ana); margin-top:14px; font-size:16px; text-decoration:underline; background:none; border:0; width:100%; cursor:pointer; padding:8px; }
+  .link.kirmizi { color:var(--kirmizi); }
+  label.alan { display:block; font-size:15px; font-weight:600; color:#3d4759; margin-top:14px; }
+  input.giris { width:100%; font-size:24px; letter-spacing:3px; padding:12px 14px; border:2px solid #c5cddd; border-radius:12px; margin-top:6px; background:#fff; }
+  input.giris.pin { letter-spacing:10px; text-align:center; }
+  input.giris:focus { outline:none; border-color:var(--ana); }
+  .hata { color:var(--kirmizi); font-size:16px; min-height:22px; margin-top:8px; }
+  .not { font-size:14px; color:#5b6577; background:#f6f8fc; border-radius:10px; padding:10px 12px; margin-top:12px; }
+  .aydinlatma { max-height:180px; overflow:auto; font-size:14px; color:#3d4759; background:#f6f8fc; border:1px solid #dde2ec; border-radius:10px; padding:10px 12px; margin-top:8px; white-space:pre-wrap; }
+  .onizleme { overflow:auto; border:1px solid #dde2ec; border-radius:10px; background:#fff; -webkit-overflow-scrolling:touch; }
+  .onizleme img { display:block; width:100%; }
+  .onizleme.buyuk img { width:280%; max-width:none; }
+  .ipucu { font-size:14px; color:#5b6577; text-align:center; margin:6px 0 0; }
+  .onay { display:flex; gap:12px; align-items:flex-start; margin-top:14px; font-size:17px; cursor:pointer; background:#f6f8fc; border:2px solid #dde2ec; border-radius:12px; padding:12px; }
+  .onay input { width:28px; height:28px; flex:none; margin:0; accent-color:var(--ana); }
+  .onay.kilitli { opacity:.45; cursor:not-allowed; }
+  .kaydirIpucu { font-size:14px; color:#b26a00; margin-top:6px; }
+  .metinKutusu { max-height:200px; }
+  select.giris, input.giris.metin { font-size:17px; letter-spacing:0; }
+  #iSoruKendi, #iCevap, #oSoruKendi, #oCevap { font-size:17px; letter-spacing:0; }
+  .onay small { display:block; color:#5b6577; font-size:14px; }
+  .imzaAlan { position:relative; background:#fff; border:2px dashed #9fb0cf; border-radius:12px; height:230px; touch-action:none; margin-top:10px; }
+  .imzaAlan canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
+  .imzaAlan .cizgi { position:absolute; left:8%; right:8%; bottom:28%; border-bottom:1.5px solid #c9d1e0; pointer-events:none; }
+  .imzaAlan .yer { position:absolute; left:0; right:0; top:40%; text-align:center; color:#a8b3c7; font-size:20px; pointer-events:none; }
+  .satir { display:flex; gap:10px; }
+  .satir .btn { flex:1; }
+  .tamam { text-align:center; }
+  .tamam .isaret { width:84px; height:84px; border-radius:50%; background:var(--yesil); color:#fff; font-size:50px; line-height:84px; margin:6px auto 10px; }
+  textarea { width:100%; min-height:130px; font-size:17px; padding:10px; border:2px solid #c5cddd; border-radius:12px; font-family:inherit; }
+  .bekle { text-align:center; padding:40px 0; color:#5b6577; }
+  .donen { width:42px; height:42px; border:4px solid #d5dbe7; border-top-color:var(--ana); border-radius:50%; margin:0 auto 14px; animation:don 0.9s linear infinite; }
+  @keyframes don { to { transform:rotate(360deg); } }
+  [hidden] { display:none !important; }
+  @media (orientation:landscape) and (max-height:520px) {
+    .imzaAlan { height:62vh; }
+    header { padding:8px 16px; }
+  }
+</style>
+</head>
+<body>
+<header><span id="firma">Bordro İmza</span><small id="donemUst"></small></header>
+<main>
+
+  <section id="ekBekle" class="bekle"><div class="donen"></div><div id="bekleMetin">Yükleniyor…</div></section>
+
+  <section id="ekHata" class="kart" hidden>
+    <h1>Bir sorun var</h1>
+    <p id="hataMetin"></p>
+  </section>
+
+  <!-- Giriş: TC + şifre -->
+  <section id="ekGiris" class="kart" hidden>
+    <h1>Merhaba <span class="adMaske"></span></h1>
+    <p id="gAciklama"><b class="donemMetin"></b> bordronuz hazır. Görmek için giriş yapın.</p>
+    <label class="alan" for="gTc">TC Kimlik Numaranız</label>
+    <input id="gTc" class="giris" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="11 haneli">
+    <label class="alan" for="gSifre">Şifreniz (6 rakam)</label>
+    <input id="gSifre" class="giris pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••">
+    <div class="hata" id="gHata"></div>
+    <button class="btn" id="gBtn">Giriş yap</button>
+    <button class="link" id="ilkeGec">İlk kez mi giriyorsunuz? Şifre belirleyin</button>
+    <button class="link" id="unuttum">Şifremi unuttum</button>
+    <div class="not" id="unuttumNot" hidden>Şifrenizi unuttuysanız <b>İK'dan şifre sıfırlama</b> isteyin. Sıfırlandıktan sonra size gelen bağlantıdan yeni şifrenizi belirleyebilirsiniz.</div>
+  </section>
+
+  <!-- İlk giriş: TC + aydınlatma + şifre belirleme -->
+  <section id="ekIlk" class="kart" hidden>
+    <h1>Şifrenizi belirleyin</h1>
+    <p>Merhaba <span class="adMaske"></span>. Bu ilk girişiniz. Bundan sonra bordrolarınızı TC numaranız ve burada belirleyeceğiniz şifreyle açacaksınız.</p>
+    <label class="alan" for="iTc">TC Kimlik Numaranız</label>
+    <input id="iTc" class="giris" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="11 haneli">
+    <label class="alan">1. KVKK Aydınlatma Metni</label>
+    <div class="aydinlatma metinKutusu" id="aydinlatma"></div>
+    <div class="kaydirIpucu" id="aydinlatmaIpucu">↓ Onaylamak için metni sonuna kadar kaydırın</div>
+    <label class="onay kilitli" id="iOnayEt"><input type="checkbox" id="iOnay" disabled> <span>KVKK aydınlatma metnini okudum, onaylıyorum.</span></label>
+    <label class="alan">2. Elektronik Bordro Onay Taahhüdü</label>
+    <div class="aydinlatma metinKutusu" id="eonay"></div>
+    <div class="kaydirIpucu" id="eonayIpucu">↓ Onaylamak için metni sonuna kadar kaydırın</div>
+    <label class="onay kilitli" id="iEonayEt"><input type="checkbox" id="iEonay" disabled> <span>Bordrolarımı bu şekilde elektronik olarak onaylamayı kabul ediyorum.</span></label>
+    <label class="alan" for="iSifre">Yeni şifreniz (6 rakam)</label>
+    <input id="iSifre" class="giris pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••">
+    <label class="alan" for="iSifre2">Şifrenizi tekrar yazın</label>
+    <input id="iSifre2" class="giris pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••">
+    <div class="not">Şifrenizi kimseyle paylaşmayın. 123456, 111111 gibi kolay şifreler kabul edilmez.</div>
+    <label class="alan" for="iSoru">Güvenlik sorusu</label>
+    <select id="iSoru" class="giris soruSec"></select>
+    <input id="iSoruKendi" class="giris" maxlength="150" placeholder="Sorunuzu yazın" hidden>
+    <label class="alan" for="iCevap">Cevabınız</label>
+    <input id="iCevap" class="giris" maxlength="80" autocomplete="off" placeholder="Cevabınızı yazın">
+    <div class="not">Şifrenizi unutursanız İK sizi bu soruyla doğrulayıp şifrenizi sıfırlar. Kolay hatırlayacağınız bir cevap seçin.</div>
+    <div class="hata" id="iHata"></div>
+    <button class="btn" id="iBtn">Şifremi kaydet ve devam et</button>
+    <button class="link" id="giriseDon">← Şifrem var, giriş yap</button>
+  </section>
+
+  <!-- Girişten sonra: eksik onay metni (bir kez) -->
+  <section id="ekOnay" class="kart" hidden>
+    <h1>Bir kez onay gerekiyor</h1>
+    <p>Devam etmeden önce aşağıdaki metni okuyup onaylamanız gerekiyor. Bu onay yalnızca bir kez istenir.</p>
+    <div id="oKvkkBlok">
+      <label class="alan">KVKK Aydınlatma Metni</label>
+      <div class="aydinlatma metinKutusu" id="oAydinlatma"></div>
+      <div class="kaydirIpucu" id="oAydinlatmaIpucu">↓ Onaylamak için metni sonuna kadar kaydırın</div>
+      <label class="onay kilitli" id="oOnayEt"><input type="checkbox" id="oOnay" disabled> <span>KVKK aydınlatma metnini okudum, onaylıyorum.</span></label>
+    </div>
+    <div id="oEonayBlok">
+      <label class="alan">Elektronik Bordro Onay Taahhüdü</label>
+      <div class="aydinlatma metinKutusu" id="oEonay"></div>
+      <div class="kaydirIpucu" id="oEonayIpucu">↓ Onaylamak için metni sonuna kadar kaydırın</div>
+      <label class="onay kilitli" id="oEonayEt"><input type="checkbox" id="oEonayK" disabled> <span>Bordrolarımı bu şekilde elektronik olarak onaylamayı kabul ediyorum.</span></label>
+    </div>
+    <div id="oSoruBlok">
+      <label class="alan" for="oSoru">Güvenlik sorusu</label>
+      <select id="oSoru" class="giris soruSec"></select>
+      <input id="oSoruKendi" class="giris" maxlength="150" placeholder="Sorunuzu yazın" hidden>
+      <label class="alan" for="oCevap">Cevabınız</label>
+      <input id="oCevap" class="giris" maxlength="80" autocomplete="off" placeholder="Cevabınızı yazın">
+      <div class="not">Şifrenizi unutursanız İK sizi bu soruyla doğrulayıp şifrenizi sıfırlar.</div>
+    </div>
+    <div class="hata" id="oHata"></div>
+    <button class="btn" id="oBtn">Onayla ve devam et</button>
+  </section>
+
+  <!-- Bordroyu incele -->
+  <section id="ekBordro" hidden>
+    <div class="kart">
+      <div class="adim">ADIM 1 / 2</div>
+      <h1>Bordronuzu inceleyin</h1>
+      <div id="gorseller"></div>
+      <p class="ipucu">Büyütmek için bordroya dokunun, sonra parmağınızla kaydırın.</p>
+      <div class="kaydirIpucu" id="bordroIpucu">↓ Onaylamak için sayfanın sonuna kadar kaydırın</div>
+      <label class="onay kilitli" id="onayliyorumEt"><input type="checkbox" id="onayliyorum" disabled> <span><b>Onaylıyorum</b><small>Bordromu inceledim, içeriğini onaylıyorum.</small></span></label>
+      <button class="btn" id="imzayaGec" disabled>E-imza kısmına geç</button>
+      <button class="link kirmizi" id="itirazAc">Bordromda hata var / İtirazım var</button>
+    </div>
+  </section>
+
+  <!-- İmza -->
+  <section id="ekImza" class="kart" hidden>
+    <div class="adim">ADIM 2 / 2</div>
+    <h1>İmzanızı atın</h1>
+    <p>Aşağıdaki kutuya <b>parmağınızla</b> kâğıda attığınız gibi imzanızı atın.</p>
+    <div class="imzaAlan" id="imzaAlan"><div class="cizgi"></div><div class="yer" id="yer">Buraya imzalayın</div><canvas id="tuval"></canvas></div>
+    <p class="ipucu">Telefonu yan çevirirseniz imza alanı büyür.</p>
+    <div class="hata" id="imzaHata"></div>
+    <div class="satir">
+      <button class="btn ikincil" id="temizle">Temizle</button>
+      <button class="btn yesil" id="imzala">Onaylıyorum</button>
+    </div>
+    <div class="not">“Onaylıyorum”a bastığınızda imzanız bordrodaki imza yerlerine eklenir ve bordronun altındaki beyanı onaylamış olursunuz.</div>
+    <button class="link" id="geri">← Bordroya geri dön</button>
+  </section>
+
+  <!-- Bitti -->
+  <section id="ekBitti" class="kart tamam" hidden>
+    <div class="isaret">✓</div>
+    <h1 id="bittiBaslik">Teşekkürler, bordronuz imzalandı</h1>
+    <p id="bittiZaman"></p>
+    <button class="btn" id="indir">İmzalı bordromu aç / indir</button>
+    <a class="link" id="indirLink" target="_blank" rel="noopener" hidden>Açılmadıysa buraya dokunun</a>
+    <div class="hata" id="indirHata"></div>
+    <p class="ipucu">Bordronuz Google Drive'da açılır; oradaki indirme simgesiyle telefonunuza kaydedebilirsiniz. Bağlantı 1 saat geçerlidir. Bu sayfayı kapatabilirsiniz.</p>
+  </section>
+
+  <!-- İtiraz -->
+  <section id="ekItiraz" class="kart" hidden>
+    <h1>Bordronuzda ne hatalı?</h1>
+    <p>Kısaca yazın, İK sizinle iletişime geçecek. (Örn: “Fazla mesaim eksik yazılmış”)</p>
+    <textarea id="itirazMetin" maxlength="1000"></textarea>
+    <div class="hata" id="itirazHata"></div>
+    <button class="btn" id="itirazGonder">Gönder</button>
+    <button class="link" id="itirazVazgec">← Vazgeç, bordroya dön</button>
+  </section>
+
+  <section id="ekHazir" class="kart tamam" hidden>
+    <div class="isaret">✓</div>
+    <h1>Hesabınız hazır</h1>
+    <p>Bordronuz hazır olduğunda size WhatsApp ile bir bağlantı gelecek. O zaman <b>TC kimlik numaranız ve şifrenizle</b> giriş yapıp bordronuzu inceleyip imzalayabilirsiniz.</p>
+    <p class="ipucu">Bu sayfayı kapatabilirsiniz.</p>
+  </section>
+
+  <section id="ekItirazBitti" class="kart tamam" hidden>
+    <div class="isaret" style="background:var(--ana)">✉</div>
+    <h1>İtirazınız İK'ya iletildi</h1>
+    <p>Bordronuz düzeltildiğinde size yeni bağlantı gönderilecek.</p>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const run = (fn, ...a) => new Promise((ok, red) => google.script.run.withSuccessHandler(ok).withFailureHandler(red)[fn](...a));
+const ekranlar = ['ekBekle', 'ekHata', 'ekGiris', 'ekIlk', 'ekOnay', 'ekBordro', 'ekImza', 'ekBitti', 'ekItiraz', 'ekItirazBitti', 'ekHazir'];
+let hesapModu = false;   // hesap linkiyle açıldıysa bordro yok, sonda "Hesabınız hazır"
+
+/** Metin kutusu sonuna kadar kaydırılmadan onay kutusu açılmaz (metin kısaysa hemen açılır). */
+function kaydirmaKilidi(kutuId, kutucukId, etiketId, ipucuId) {
+  const kutu = $(kutuId), kontrol = () => {
+    if (kutu.offsetParent === null) return;      // ekran gizliyken ölçülemez
+    if (kutu.scrollTop + kutu.clientHeight >= kutu.scrollHeight - 6) {
+      $(kutucukId).disabled = false; $(etiketId).classList.remove('kilitli'); $(ipucuId).hidden = true;
+      kutu.removeEventListener('scroll', kontrol);
+    }
+  };
+  kutu.addEventListener('scroll', kontrol);
+  return kontrol;
+}
+
+/** Bordro ekranı: sayfa sonuna kadar kaydırılmadan "Onaylıyorum" açılmaz. */
+function sayfaSonuKontrol() {
+  if ($('ekBordro').hidden || !$('onayliyorum').disabled) return;
+  if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 8) {
+    $('onayliyorum').disabled = false; $('onayliyorumEt').classList.remove('kilitli'); $('bordroIpucu').hidden = true;
+  }
+}
+window.addEventListener('scroll', sayfaSonuKontrol, { passive: true });
+window.addEventListener('resize', sayfaSonuKontrol);
+function goster(id) { ekranlar.forEach(e => $(e).hidden = e !== id); window.scrollTo(0, 0); }
+function bekle(metin) { $('bekleMetin').textContent = metin; goster('ekBekle'); }
+function hata(m) { $('hataMetin').textContent = m; goster('ekHata'); }
+const mesaj = e => (e && e.message ? e.message : String(e)).replace(/^(Error|Exception):\s*/, '');
+
+const cihaz = () => ({
+  ua: navigator.userAgent, ekran: screen.width + 'x' + screen.height, dil: navigator.language,
+  saatDilimi: (Intl.DateTimeFormat().resolvedOptions() || {}).timeZone, dokunmatik: navigator.maxTouchPoints || 0,
+});
+const b64den = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+const b64e = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+const rakam = (el, n) => el.addEventListener('input', () => { el.value = el.value.replace(/\D/g, '').slice(0, n); });
+
+let token = '', oturum = '', veri = null, zamanFarki = 0;
+
+// ───── Başlangıç ─────
+google.script.url.getLocation(async loc => {
+  token = (loc.parameter && loc.parameter.t) || '';
+  if (!token) return hata('Bağlantı eksik. Lütfen size WhatsApp ile gönderilen bağlantıya dokunun.');
+  try {
+    const b = await run('bilgi', token, cihaz());
+    $('firma').textContent = b.firma + ' · Bordro';
+    document.querySelectorAll('.adMaske').forEach(x => x.textContent = b.ad);
+    document.querySelectorAll('.donemMetin').forEach(x => x.textContent = b.donem);
+    $('donemUst').textContent = b.donem;
+    ['aydinlatma', 'oAydinlatma'].forEach(id => $(id).textContent = b.aydinlatma);
+    ['eonay', 'oEonay'].forEach(id => $(id).textContent = b.eonay);
+    sorulariDoldur(b.sorular || []);
+    hesapModu = !!b.hesapLinki;
+    if (hesapModu) {
+      $('donemUst').textContent = 'Hesap';
+      $('gAciklama').textContent = 'Bordro sistemindeki hesabınıza giriş yapın.';
+    }
+    goster(b.sifreVar ? 'ekGiris' : 'ekIlk');
+    kilitler.forEach(k => k());
+  } catch (e) { hata(mesaj(e)); }
+});
+
+const kilitler = [
+  kaydirmaKilidi('aydinlatma', 'iOnay', 'iOnayEt', 'aydinlatmaIpucu'),
+  kaydirmaKilidi('eonay', 'iEonay', 'iEonayEt', 'eonayIpucu'),
+  kaydirmaKilidi('oAydinlatma', 'oOnay', 'oOnayEt', 'oAydinlatmaIpucu'),
+  kaydirmaKilidi('oEonay', 'oEonayK', 'oEonayEt', 'oEonayIpucu'),
+];
+function ekranAc(id) { goster(id); setTimeout(() => kilitler.forEach(k => k()), 60); }
+
+// ───── Güvenlik sorusu ─────
+const KENDI = '__kendi__';
+function sorulariDoldur(sorular) {
+  document.querySelectorAll('select.soruSec').forEach(sel => {
+    sel.innerHTML = '<option value="">Bir soru seçin…</option>' +
+      sorular.map(s => '<option>' + s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]) + '</option>').join('') +
+      '<option value="' + KENDI + '">Kendi sorumu yazacağım</option>';
+    const kendi = $(sel.id + 'Kendi');
+    sel.addEventListener('change', () => { kendi.hidden = sel.value !== KENDI; if (!kendi.hidden) kendi.focus(); });
+  });
+}
+/** "i" (ilk giriş) ya da "o" (eksik onay) ekranındaki soru ve cevap; eksikse hata metni döner. */
+function guvenlikAl(on) {
+  const sec = $(on + 'Soru').value;
+  const soru = (sec === KENDI ? $(on + 'SoruKendi').value : sec).trim();
+  const cevap = $(on + 'Cevap').value.trim();
+  if (soru.length < 5) return { hata: 'Lütfen bir güvenlik sorusu seçin ya da yazın.' };
+  if (cevap.length < 2) return { hata: 'Güvenlik sorusunun cevabını yazın.' };
+  return { soru, cevap };
+}
+
+// ───── Giriş ─────
+['gTc', 'iTc'].forEach(id => rakam($(id), 11));
+['gSifre', 'iSifre', 'iSifre2'].forEach(id => rakam($(id), 6));
+$('gSifre').addEventListener('keydown', e => { if (e.key === 'Enter') $('gBtn').click(); });
+$('ilkeGec').addEventListener('click', () => { $('iTc').value = $('gTc').value; ekranAc('ekIlk'); });
+$('giriseDon').addEventListener('click', () => { $('gTc').value = $('iTc').value; goster('ekGiris'); });
+$('unuttum').addEventListener('click', () => { $('unuttumNot').hidden = !$('unuttumNot').hidden; });
+
+$('gBtn').addEventListener('click', async () => {
+  const tc = $('gTc').value, sifre = $('gSifre').value;
+  if (tc.length !== 11) { $('gHata').textContent = 'TC kimlik numaranızı 11 hane olarak yazın.'; return; }
+  if (sifre.length !== 6) { $('gHata').textContent = 'Şifreniz 6 rakam olmalı.'; return; }
+  $('gHata').textContent = ''; $('gBtn').disabled = true;
+  try {
+    const c = await run('giris', token, tc, sifre, cihaz());
+    if (c.sifreYok) { $('iTc').value = tc; $('iHata').textContent = 'Henüz şifreniz yok. Lütfen şifrenizi belirleyin.'; ekranAc('ekIlk'); return; }
+    oturum = c.oturum;
+    if (c.eksik) {   // daha önce şifre belirlemiş ama yeni onay metni(leri) onaylanmamış
+      $('oKvkkBlok').hidden = !c.eksik.kvkk; $('oEonayBlok').hidden = !c.eksik.eonay; $('oSoruBlok').hidden = !c.eksik.soru;
+      eksikOnay = c.eksik; ekranAc('ekOnay'); return;
+    }
+    await bordroAc();
+  } catch (e) { $('gSifre').value = ''; goster('ekGiris'); $('gHata').textContent = mesaj(e); }
+  finally { $('gBtn').disabled = false; }
+});
+
+$('iBtn').addEventListener('click', async () => {
+  const tc = $('iTc').value, s1 = $('iSifre').value, s2 = $('iSifre2').value;
+  if (tc.length !== 11) { $('iHata').textContent = 'TC kimlik numaranızı 11 hane olarak yazın.'; return; }
+  if (!$('iOnay').checked) { $('iHata').textContent = 'KVKK aydınlatma metnini sonuna kadar okuyup onay kutusunu işaretleyin.'; return; }
+  if (!$('iEonay').checked) { $('iHata').textContent = 'Elektronik onay taahhüdünü sonuna kadar okuyup onay kutusunu işaretleyin.'; return; }
+  if (s1.length !== 6) { $('iHata').textContent = 'Şifre 6 rakam olmalı.'; return; }
+  if (s1 !== s2) { $('iHata').textContent = 'İki şifre aynı değil.'; return; }
+  const g = guvenlikAl('i');
+  if (g.hata) { $('iHata').textContent = g.hata; return; }
+  $('iHata').textContent = ''; $('iBtn').disabled = true;
+  try {
+    const c = await run('ilkGiris', token, tc, s1, s2, { kvkk: true, eonay: true, guvenlik: g }, cihaz());
+    oturum = c.oturum; await bordroAc();
+  } catch (e) { goster('ekIlk'); $('iHata').textContent = mesaj(e); }
+  finally { $('iBtn').disabled = false; }
+});
+
+let eksikOnay = null;
+$('oBtn').addEventListener('click', async () => {
+  if (eksikOnay.kvkk && !$('oOnay').checked) { $('oHata').textContent = 'KVKK aydınlatma metnini sonuna kadar okuyup onay kutusunu işaretleyin.'; return; }
+  if (eksikOnay.eonay && !$('oEonayK').checked) { $('oHata').textContent = 'Elektronik onay taahhüdünü sonuna kadar okuyup onay kutusunu işaretleyin.'; return; }
+  const g = eksikOnay.soru ? guvenlikAl('o') : null;
+  if (g && g.hata) { $('oHata').textContent = g.hata; return; }
+  $('oHata').textContent = ''; $('oBtn').disabled = true;
+  try {
+    await run('onayKaydet', token, oturum, { kvkk: $('oOnay').checked, eonay: $('oEonayK').checked, guvenlik: g }, cihaz());
+    await bordroAc();
+  } catch (e) { goster('ekOnay'); $('oHata').textContent = mesaj(e); }
+  finally { $('oBtn').disabled = false; }
+});
+
+async function bordroAc() {
+  if (hesapModu) { goster('ekHazir'); return; }
+  bekle('Bordronuz getiriliyor…');
+  veri = await run('bordroGetir', token, oturum);
+  zamanFarki = veri.sunucuZamani - Date.now();
+  if (veri.durum === 'İmzalandı') return bittiGoster(veri.imzaZamani, b64den(veri.pdf), true);
+  $('gorseller').innerHTML = '';
+  veri.gorseller.forEach((g, i) => {
+    const d = document.createElement('div'); d.className = 'onizleme'; d.style.marginTop = i ? '10px' : '0';
+    const img = new Image(); img.alt = 'Bordro sayfa ' + (i + 1); img.src = 'data:image/jpeg;base64,' + g;
+    d.appendChild(img); d.addEventListener('click', () => d.classList.toggle('buyuk'));
+    $('gorseller').appendChild(d);
+  });
+  goster('ekBordro');
+  // görseller yüklenince sayfa uzar; ölçümü yüklemeden sonra da yap
+  [...$('gorseller').querySelectorAll('img')].forEach(img => img.addEventListener('load', sayfaSonuKontrol));
+  setTimeout(sayfaSonuKontrol, 300);
+}
+
+// ───── Bordro ─────
+$('onayliyorum').addEventListener('change', e => $('imzayaGec').disabled = !e.target.checked);
+$('imzayaGec').addEventListener('click', () => { goster('ekImza'); setTimeout(tuvalBoyutla, 50); });
+$('itirazAc').addEventListener('click', () => goster('ekItiraz'));
+$('geri').addEventListener('click', () => goster('ekBordro'));
+$('itirazVazgec').addEventListener('click', () => goster('ekBordro'));
+
+// ───── İmza alanı ─────
+const tuval = $('tuval'), ctx = tuval.getContext('2d');
+let cizgiler = [], aktif = null, olcek = { w: 0, h: 0 };
+
+function tuvalBoyutla() {
+  const r = tuval.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  if (!r.width) return;
+  if (olcek.w && (olcek.w !== r.width || olcek.h !== r.height)) {
+    const s = Math.min(r.width / olcek.w, r.height / olcek.h);
+    cizgiler = cizgiler.map(c => c.map(([x, y]) => [x * s + (r.width - olcek.w * s) / 2, y * s + (r.height - olcek.h * s) / 2]));
+  }
+  olcek = { w: r.width, h: r.height };
+  tuval.width = Math.round(r.width * dpr); tuval.height = Math.round(r.height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  yenidenCiz();
+}
+window.addEventListener('resize', () => { if (!$('ekImza').hidden) setTimeout(tuvalBoyutla, 120); });
+
+function kalem(c) { c.lineWidth = 2.6; c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = '#0b2a6b'; }
+function cizgiCiz(c, n, ox = 0, oy = 0, s = 1) {
+  if (!n.length) return;
+  c.beginPath();
+  c.moveTo((n[0][0] - ox) * s, (n[0][1] - oy) * s);
+  if (n.length === 1) c.lineTo((n[0][0] - ox) * s + 0.1, (n[0][1] - oy) * s + 0.1);
+  for (let i = 1; i < n.length - 1; i++) {
+    const mx = (n[i][0] + n[i + 1][0]) / 2, my = (n[i][1] + n[i + 1][1]) / 2;
+    c.quadraticCurveTo((n[i][0] - ox) * s, (n[i][1] - oy) * s, (mx - ox) * s, (my - oy) * s);
+  }
+  if (n.length > 1) c.lineTo((n[n.length - 1][0] - ox) * s, (n[n.length - 1][1] - oy) * s);
+  c.stroke();
+}
+function yenidenCiz() {
+  ctx.clearRect(0, 0, tuval.width, tuval.height); kalem(ctx);
+  cizgiler.forEach(n => cizgiCiz(ctx, n));
+  $('yer').hidden = cizgiler.length > 0;
+}
+function nokta(e) { const r = tuval.getBoundingClientRect(); return [Math.round((e.clientX - r.left) * 10) / 10, Math.round((e.clientY - r.top) * 10) / 10]; }
+// Yalnız ilk değen parmak çizer; avuç / ikinci parmak dokunuşları yok sayılır
+let aktifId = null;
+tuval.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (aktifId !== null || e.isPrimary === false) return;
+  aktifId = e.pointerId;
+  try { tuval.setPointerCapture(e.pointerId); } catch (_) {}
+  aktif = [nokta(e)]; cizgiler.push(aktif); $('imzaHata').textContent = ''; yenidenCiz();
+});
+tuval.addEventListener('pointermove', e => {
+  if (!aktif || e.pointerId !== aktifId) return; e.preventDefault();
+  let olaylar = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+  if (!olaylar || !olaylar.length) olaylar = [e];
+  olaylar.forEach(o => aktif.push(nokta(o)));
+  yenidenCiz();
+});
+['pointerup', 'pointercancel', 'pointerleave'].forEach(t => tuval.addEventListener(t, e => {
+  if (e.pointerId !== aktifId) return;
+  aktif = null; aktifId = null;
+}));
+// Tarayıcı sayfayı kaydırmaya / yakınlaştırmaya çalışmasın
+['touchstart', 'touchmove'].forEach(t => tuval.addEventListener(t, e => e.preventDefault(), { passive: false }));
+$('temizle').addEventListener('click', () => { cizgiler = []; aktif = null; aktifId = null; yenidenCiz(); });
+
+/** Yalnız özet tutulur; zamanlı ham çizim verisi (biyometrik sayılabilir) gönderilmez. */
+function imzaOzeti() {
+  const tum = cizgiler.flat();
+  if (!tum.length) return null;
+  const xs = tum.map(n => n[0]), ys = tum.map(n => n[1]);
+  return { cizgiSayisi: cizgiler.length, noktaSayisi: tum.length,
+    genislik: Math.round(Math.max(...xs) - Math.min(...xs)), yukseklik: Math.round(Math.max(...ys) - Math.min(...ys)) };
+}
+
+function imzaPng() {
+  const tum = cizgiler.flat(), pay = 6, S = 3;
+  const x0 = Math.min(...tum.map(n => n[0])) - pay, y0 = Math.min(...tum.map(n => n[1])) - pay;
+  const x1 = Math.max(...tum.map(n => n[0])) + pay, y1 = Math.max(...tum.map(n => n[1])) + pay;
+  const c = document.createElement('canvas'); c.width = Math.ceil((x1 - x0) * S); c.height = Math.ceil((y1 - y0) * S);
+  const k = c.getContext('2d'); kalem(k); k.lineWidth = 3.4 * S;
+  cizgiler.forEach(n => cizgiCiz(k, n, x0, y0, S));
+  return new Promise(ok => c.toBlob(b => b.arrayBuffer().then(a => ok(new Uint8Array(a))), 'image/png'));
+}
+
+/** Alt bilgi şeridi (Türkçe karakterler için tuvalde yazılır). */
+function altBilgiPng(metin) {
+  const S = 5, pt = 6.2, c = document.createElement('canvas'), k = c.getContext('2d');
+  const font = (pt * S) + 'px Arial, Helvetica, sans-serif';
+  k.font = font;
+  c.width = Math.ceil(k.measureText(metin).width + 4 * S); c.height = Math.ceil(pt * 1.5 * S);
+  k.font = font; k.fillStyle = '#1f3a68'; k.textBaseline = 'middle';
+  k.fillText(metin, 2 * S, c.height / 2);
+  return new Promise(ok => c.toBlob(b => b.arrayBuffer().then(a => ok({ bytes: new Uint8Array(a), w: c.width / S, h: c.height / S })), 'image/png'));
+}
+
+function simdi() {
+  return new Date(Date.now() + zamanFarki).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+async function imzaliPdf(imza) {
+  const doc = await PDFLib.PDFDocument.load(b64den(veri.pdf));
+  const png = await doc.embedPng(imza);
+  const alt = await altBilgiPng('Elektronik olarak onaylanıp imzalanmıştır · ' + simdi() + ' · ' + veri.ad + ' · TC ****' + veri.tcSon4 +
+    ' · Doğrulama: TC + kişisel şifre · Belge no: ' + veri.belgeNo + ' · Orijinal belge özeti (SHA-256): ' + String(veri.ozet).slice(0, 16) + '…');
+  const altImg = await doc.embedPng(alt.bytes);
+  doc.getPages().forEach((p, i) => {
+    const { width: W, height: H } = p.getSize();
+    let kutular = (veri.kutular && veri.kutular[i]) || [];
+    if (!kutular.length) kutular = [{ x0: W - 190, y0: H - 62, x1: W - 20, y1: H - 26 }];
+    kutular.forEach(k => {
+      const pad = 2, bw = k.x1 - k.x0 - 2 * pad, bh = k.y1 - k.y0 - 2 * pad;
+      const s = Math.min(bw / png.width, bh / png.height), w = png.width * s, h = png.height * s;
+      p.drawImage(png, { x: k.x0 + pad + (bw - w) / 2, y: H - k.y1 + pad + (bh - h) / 2, width: w, height: h });
+    });
+    const s = Math.min(1, (W - 40) / alt.w);
+    p.drawImage(altImg, { x: 20, y: 8, width: alt.w * s, height: alt.h * s });
+  });
+  doc.setSubject('Elektronik imzalı bordro · ' + veri.donem);
+  doc.setKeywords(['bordro', 'imza', veri.belgeNo]);
+  doc.setProducer('Bordro İmza');
+  doc.setModificationDate(new Date());
+  return await doc.save();
+}
+
+$('imzala').addEventListener('click', async () => {
+  const oz = imzaOzeti();
+  if (!oz || oz.noktaSayisi < 15 || oz.genislik < 40) { $('imzaHata').textContent = 'İmzanız çok kısa görünüyor. Lütfen kutuya tam imzanızı atın.'; return; }
+  $('imzala').disabled = true;
+  bekle('İmzanız bordroya ekleniyor…');
+  try {
+    const imza = await imzaPng();
+    const pdf = await imzaliPdf(imza);
+    bekle('Kaydediliyor…');
+    const c = await run('imzala', token, oturum, { imzaliPdf: b64e(pdf), imzaPng: b64e(imza), ozetBilgi: oz, cihaz: cihaz() });
+    bittiGoster(c.zaman, pdf, false);
+  } catch (e) {
+    $('imzala').disabled = false; goster('ekImza'); tuvalBoyutla(); $('imzaHata').textContent = mesaj(e);
+  }
+});
+
+function bittiGoster(zaman, pdfBytes, onceden) {
+  $('bittiBaslik').textContent = onceden ? 'Bu bordro zaten imzalanmış' : 'Teşekkürler, bordronuz imzalandı';
+  $('bittiZaman').textContent = 'İmza zamanı: ' + zaman;
+  goster('ekBitti');
+}
+
+// İmzalı bordro: sunucu 1 saatlik Drive görüntüleme linki üretir (sayfa içinden indirme telefonda engelleniyor)
+$('indir').addEventListener('click', async () => {
+  $('indirHata').textContent = '';
+  const w = window.open('', '_blank');   // tıklama anında aç ki engellenmesin
+  $('indir').disabled = true; $('indir').textContent = 'Hazırlanıyor…';
+  try {
+    const c = await run('imzaliLink', token, oturum);
+    $('indirLink').href = c.url; $('indirLink').hidden = false;
+    if (w) w.location.href = c.url;
+  } catch (e) {
+    if (w) w.close();
+    $('indirHata').textContent = mesaj(e);
+  } finally {
+    $('indir').disabled = false; $('indir').textContent = 'İmzalı bordromu aç / indir';
+  }
+});
+
+// ───── İtiraz ─────
+$('itirazGonder').addEventListener('click', async () => {
+  const m = $('itirazMetin').value.trim();
+  if (m.length < 3) { $('itirazHata').textContent = 'Lütfen kısaca ne hatalı olduğunu yazın.'; return; }
+  $('itirazGonder').disabled = true;
+  try { await run('itiraz', token, oturum, m, cihaz()); goster('ekItirazBitti'); }
+  catch (e) { $('itirazGonder').disabled = false; $('itirazHata').textContent = mesaj(e); }
+});
+</script>
+</body>
+</html>

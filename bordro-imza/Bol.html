@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<style>
+  :root { --ana:#2f4b7c; --yesil:#2e7d32; --kirmizi:#c62828; --gri:#666; }
+  * { box-sizing:border-box; }
+  body { font:14px/1.45 Arial, sans-serif; margin:0; padding:16px; color:#222; }
+  h3 { margin:0 0 8px; color:var(--ana); }
+  .kutu { border:1px solid #ddd; border-radius:8px; padding:12px; margin:10px 0; }
+  label.dosya { display:block; border:2px dashed #9fb0cf; border-radius:8px; padding:22px; text-align:center; cursor:pointer; color:var(--ana); font-weight:bold; }
+  label.dosya input { display:none; }
+  button { background:var(--ana); color:#fff; border:0; border-radius:6px; padding:10px 18px; font-size:14px; cursor:pointer; }
+  button:disabled { background:#aaa; cursor:default; }
+  .ince { color:var(--gri); font-size:12px; }
+  .yeniay { color:#1b5e20; background:#e8f5e9; border-radius:6px; padding:8px; margin-top:8px; }
+  .uyari { color:#8a5a00; background:#fff7e0; border-radius:6px; padding:8px; margin-top:8px; }
+  .hata { color:var(--kirmizi); }
+  .ok { color:var(--yesil); }
+  .cubuk { height:10px; background:#eee; border-radius:5px; overflow:hidden; margin:8px 0; }
+  .cubuk > div { height:100%; width:0; background:var(--ana); transition:width .2s; }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  td, th { border-bottom:1px solid #eee; padding:4px 6px; text-align:left; }
+  #liste { max-height:190px; overflow:auto; }
+  input[type=month] { font-size:14px; padding:4px; }
+</style>
+</head>
+<body>
+<h3>Bordro PDF'ini yükle</h3>
+<div class="ince">Bordro programından alınan toplu PDF. Sistem her sayfadaki TC numarasından kişileri bulur, kişi kişi ayırır.</div>
+
+<div class="kutu">
+  <label class="dosya" id="dosyaEtiket">📄 PDF seçmek için tıklayın
+    <input type="file" id="dosya" accept="application/pdf">
+  </label>
+</div>
+
+<div class="kutu" id="ozet" hidden>
+  <div><b>Dönem (ay):</b> <input type="month" id="donem"> <span class="ince" id="donemNot"></span></div>
+  <div id="donemBilgi"></div>
+  <div style="margin-top:6px" id="ozetMetin"></div>
+  <div id="uyarilar"></div>
+  <div id="liste" style="margin-top:8px"></div>
+  <div style="margin-top:10px"><button id="yukle">Sisteme yükle</button></div>
+</div>
+
+<div class="kutu" id="ilerleme" hidden>
+  <div id="ilerlemeMetin">Hazırlanıyor…</div>
+  <div class="cubuk"><div id="cubuk"></div></div>
+  <div id="sonuc"></div>
+</div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+// Örnek bordro şablonundaki imza kutuları (PDF noktası, sol-üst köşe esaslı).
+// Her sayfada "İmza" yazıları bulunur, kutular yazının kaydığı kadar kaydırılır.
+const SABLON = [
+  { ad:'puantaj', etiket:[798.0,111.1], kutu:[788.5,131.0,827.2,177.5] },
+  { ad:'bordro',  etiket:[803.7,196.1], kutu:[799.9,215.9,827.2,280.1] },
+  { ad:'pusula',  etiket:[642.1,512.2], kutu:[668.0,508.0,827.2,529.6] },
+];
+const SABLON_BOYUT = [841.89, 595.28];
+
+const AY = { OCAK:1, SUBAT:2, MART:3, NISAN:4, MAYIS:5, HAZIRAN:6, TEMMUZ:7, AGUSTOS:8, EYLUL:9, EKIM:10, KASIM:11, ARALIK:12 };
+const sade = s => s.toLocaleUpperCase('tr').replace(/[ÇĞİIÖŞÜ]/g, c => ({Ç:'C',Ğ:'G',İ:'I',I:'I',Ö:'O',Ş:'S',Ü:'U'})[c]);
+
+function tcGecerli(s) {
+  if (!/^[1-9]\d{10}$/.test(s)) return false;
+  const d = [...s].map(Number);
+  const t = d[0] + d[2] + d[4] + d[6] + d[8], c = d[1] + d[3] + d[5] + d[7];
+  return ((t * 7 - c) % 10 + 10) % 10 === d[9] && d.slice(0, 10).reduce((a, b) => a + b) % 10 === d[10];
+}
+
+const run = (fn, ...a) => new Promise((ok, red) => google.script.run.withSuccessHandler(ok).withFailureHandler(red)[fn](...a));
+const $ = id => document.getElementById(id);
+const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+
+let kaynakBytes = null, pdfDoc = null, kisiler = [];
+
+$('dosya').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  $('dosyaEtiket').firstChild.textContent = '📄 ' + f.name + ' — okunuyor…';
+  try { await analizEt(new Uint8Array(await f.arrayBuffer())); $('dosyaEtiket').firstChild.textContent = '📄 ' + f.name; }
+  catch (err) { $('dosyaEtiket').firstChild.textContent = '📄 PDF seçmek için tıklayın'; alert('PDF okunamadı: ' + err.message); }
+});
+
+async function analizEt(bytes) {
+  kaynakBytes = bytes;
+  pdfDoc = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+  const sayfalar = [];
+  let donem = '';
+  for (let i = 1; i <= pdfDoc.numPages; i++) {
+    const p = await pdfDoc.getPage(i);
+    const vp = p.getViewport({ scale: 1 });
+    const tc = await p.getTextContent();
+    const ogeler = tc.items.filter(o => o.str && o.str.trim()).map(o => ({
+      s: o.str.trim(), x: o.transform[4], ust: vp.height - o.transform[5] - (o.height || Math.abs(o.transform[3])), h: o.height || Math.abs(o.transform[3])
+    }));
+    if (!donem) {
+      const m = sade(ogeler.map(o => o.s).join(' ')).match(/(\d{4})\s*YILI\s*([A-Z]+)\s*AYI/);
+      if (m && AY[m[2]]) donem = m[1] + '-' + String(AY[m[2]]).padStart(2, '0');
+    }
+    sayfalar.push({ no: i, w: vp.width, h: vp.height, ...kisiBul(ogeler), kutular: kutuBul(ogeler, vp.width, vp.height) });
+  }
+
+  // Sayfaları kişilere göre grupla (aynı TC → aynı kişi; TC'siz sayfa → bir önceki kişiye)
+  const uyarilar = [];
+  const harita = new Map();
+  let onceki = null;
+  for (const s of sayfalar) {
+    let tc = s.tc;
+    if (!tc) {
+      if (!onceki) { uyarilar.push(s.no + '. sayfada TC bulunamadı, atlandı.'); continue; }
+      tc = onceki; uyarilar.push(s.no + '. sayfada TC bulunamadı, bir önceki kişiye eklendi.');
+    }
+    if (!harita.has(tc)) harita.set(tc, { tc, ad: s.ad, sayfalar: [] });
+    const k = harita.get(tc);
+    if (!k.ad && s.ad) k.ad = s.ad;
+    k.sayfalar.push(s);
+    onceki = tc;
+  }
+  kisiler = [...harita.values()];
+  kisiler.filter(k => !k.ad).forEach(k => uyarilar.push('TC …' + k.tc.slice(-4) + ' için ad bulunamadı.'));
+  kisiler.filter(k => k.sayfalar.some(s => !s.kutular.length)).forEach(k => uyarilar.push(esc(k.ad) + ': imza yeri bulunamadı, imza sayfanın sağ altına basılacak.'));
+
+  pdfDonem = donem;
+  $('donem').value = donem;
+  $('donemNot').textContent = donem ? '(PDF\'ten okundu)' : '(PDF\'ten okunamadı, sıradaki ay önerildi; kontrol edin)';
+  donemKontrol(!donem);
+  const cok = kisiler.filter(k => k.sayfalar.length > 1).length;
+  $('ozetMetin').innerHTML = '<b>' + pdfDoc.numPages + '</b> sayfa · <b>' + kisiler.length + '</b> kişi bulundu' +
+    (cok ? ' <span class="ince">(' + cok + ' kişinin birden fazla sayfası var, tek bağlantıda birleştirilecek)</span>' : '');
+  $('uyarilar').innerHTML = uyarilar.length ? '<div class="uyari">' + uyarilar.map(esc).join('<br>') + '</div>' : '';
+  $('liste').innerHTML = '<table><tr><th>#</th><th>Ad Soyad</th><th>TC</th><th>Sayfa</th></tr>' +
+    kisiler.map((k, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(k.ad || '—') + '</td><td>…' + k.tc.slice(-4) + '</td><td>' + k.sayfalar.map(s => s.no).join(', ') + '</td></tr>').join('') + '</table>';
+  $('ozet').hidden = false;
+}
+
+function kisiBul(og) {
+  const tcler = og.filter(o => tcGecerli(o.s)).sort((a, b) => a.ust - b.ust);
+  if (!tcler.length) return { tc: '', ad: '' };
+  const tc = tcler[0];
+  // TC'nin hemen üstündeki, aynı hizadaki yazı = ad soyad
+  const harf = /[A-Za-zÇĞİÖŞÜçğıöşü]/;
+  const yasak = /^(Adı|Soyadı|Ad[ıi] Soyad[ıi]|TC|T\.C\.|Kimlik)/i;
+  const aday = og.filter(o => Math.abs(o.x - tc.x) < 5 && tc.ust - o.ust > 3 && tc.ust - o.ust < 40 && harf.test(o.s) && !yasak.test(o.s))
+    .sort((a, b) => b.ust - a.ust)[0];
+  let ad = '';
+  if (aday) {
+    ad = og.filter(o => Math.abs(o.ust - aday.ust) < 2 && o.x >= aday.x - 1 && o.x < aday.x + 180 && harf.test(o.s))
+      .sort((a, b) => a.x - b.x).map(o => o.s).join(' ');
+  }
+  return { tc: tc.s, ad: ad.replace(/\s+/g, ' ').trim() };
+}
+
+function kutuBul(og, w, h) {
+  const etiketler = og.filter(o => /^[İI]mza$/.test(o.s));
+  const ayniBoyut = Math.abs(w - SABLON_BOYUT[0]) < 3 && Math.abs(h - SABLON_BOYUT[1]) < 3;
+  const kutular = [];
+  for (const sb of SABLON) {
+    const e = etiketler.map(o => ({ o, d: Math.hypot(o.x - sb.etiket[0], o.ust - sb.etiket[1]) })).sort((a, b) => a.d - b.d)[0];
+    if (e && e.d < 60) {
+      const dx = e.o.x - sb.etiket[0], dy = e.o.ust - sb.etiket[1];
+      kutular.push({ x0: sb.kutu[0] + dx, y0: sb.kutu[1] + dy, x1: sb.kutu[2] + dx, y1: sb.kutu[3] + dy });
+    } else if (ayniBoyut) {
+      kutular.push({ x0: sb.kutu[0], y0: sb.kutu[1], x1: sb.kutu[2], y1: sb.kutu[3] });
+    }
+  }
+  return kutular;
+}
+
+async function sayfaGorseli(no) {
+  const p = await pdfDoc.getPage(no);
+  const vp1 = p.getViewport({ scale: 1 });
+  const vp = p.getViewport({ scale: 1800 / vp1.width });
+  const c = document.createElement('canvas');
+  c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  await p.render({ canvasContext: ctx, viewport: vp }).promise;
+  return c.toDataURL('image/jpeg', 0.85).split(',')[1];
+}
+
+// ───── Dönem (ay) kontrolü: yeni ay mı, daha önce yüklenmiş mi, PDF'teki ayla aynı mı ─────
+let pdfDonem = '', donemD = null;
+async function donemKontrol(siradakiniOner) {
+  $('donemBilgi').innerHTML = '<div class="ince">Dönem kontrol ediliyor…</div>';
+  try { donemD = await run('donemDurumu', $('donem').value); } catch (e) { $('donemBilgi').innerHTML = '<div class="uyari">' + esc(e.message) + '</div>'; return; }
+  if (siradakiniOner && donemD.siradaki && !$('donem').value) { $('donem').value = donemD.siradaki; return donemKontrol(false); }
+  const d = donemD, satir = [];
+  if (!d.etiket) satir.push('<div class="uyari">Lütfen ayı seçin.</div>');
+  else if (!d.var) satir.push('<div class="yeniay">🆕 <b>Yeni ay: ' + esc(d.etiket) + '</b>. Bu ay için ilk kez bordro yüklenecek.' +
+    (d.sonEtiket ? ' <span class="ince">(Son yüklenen ay: ' + esc(d.sonEtiket) + ')</span>' : '') + '</div>');
+  else satir.push('<div class="uyari">⚠ <b>' + esc(d.etiket) + ' daha önce yüklenmiş</b>: ' + d.var + ' bordro, ' + d.imzali + ' imzalı. ' +
+    'Devam ederseniz imzalanmamış olanlar bu PDF ile güncellenir, imzalılara dokunulmaz. Yeni ay yüklüyorsanız ayı değiştirin.</div>');
+  if (pdfDonem && d.donem && pdfDonem !== d.donem)
+    satir.push('<div class="uyari">⚠ PDF\'te yazan ay <b>' + esc(pdfDonem) + '</b>, seçilen ay <b>' + esc(d.donem) + '</b>. Doğru olduğundan emin olun.</div>');
+  $('donemBilgi').innerHTML = satir.join('');
+}
+$('donem').addEventListener('change', () => donemKontrol(false));
+
+$('yukle').addEventListener('click', async () => {
+  const donem = $('donem').value;
+  if (!/^\d{4}-\d{2}$/.test(donem)) { alert('Lütfen dönemi seçin.'); return; }
+  if (donemD && donemD.donem === donem && donemD.var &&
+      !confirm(donemD.etiket + ' daha önce yüklenmiş (' + donemD.var + ' bordro, ' + donemD.imzali + ' imzalı). İmzalanmamışlar güncellensin mi?')) return;
+  $('yukle').disabled = true; $('dosya').disabled = true;
+  $('ilerleme').hidden = false;
+  const say = { yeni: 0, 'güncellendi': 0, 'atlandı': 0, hata: 0, telefonsuz: 0 };
+  const hatalar = [];
+  const kaynak = await PDFLib.PDFDocument.load(kaynakBytes);
+  for (let i = 0; i < kisiler.length; i++) {
+    const k = kisiler[i];
+    $('ilerlemeMetin').textContent = (i + 1) + ' / ' + kisiler.length + ' · ' + (k.ad || 'TC …' + k.tc.slice(-4));
+    $('cubuk').style.width = (100 * i / kisiler.length) + '%';
+    try {
+      const yeni = await PDFLib.PDFDocument.create();
+      const sayfaNo = k.sayfalar.map(s => s.no - 1);
+      (await yeni.copyPages(kaynak, sayfaNo)).forEach(p => yeni.addPage(p));
+      yeni.setTitle((k.ad || k.tc) + ' · ' + donem + ' bordro');
+      const pdf = b64(await yeni.save());
+      const gorseller = [];
+      for (const s of k.sayfalar) gorseller.push(await sayfaGorseli(s.no));
+      const c = await run('bordroKaydet', {
+        donem, tc: k.tc, ad: k.ad, sayfalar: k.sayfalar.map(s => s.no).join(', '),
+        pdf, gorseller, kutular: k.sayfalar.map(s => s.kutular),
+      });
+      say[c.sonuc]++;
+      if (c.sonuc !== 'atlandı' && !c.telefonVar) say.telefonsuz++;
+      if (c.sonuc === 'atlandı') hatalar.push(esc(c.ad) + ': ' + c.neden + ', değiştirilmedi.');
+    } catch (err) {
+      say.hata++; hatalar.push(esc(k.ad || k.tc.slice(-4)) + ': ' + esc(err.message));
+    }
+  }
+  $('cubuk').style.width = '100%';
+  let aySayfa = '';
+  try { aySayfa = await run('aySayfasiOlustur', donem); } catch (e) { hatalar.push('Ay sayfası: ' + esc(e.message)); }
+  $('ilerlemeMetin').innerHTML = '<b class="ok">Bitti ✓</b>' + (aySayfa ? ' <span class="ince">“' + esc(aySayfa) + '” sayfası güncellendi.</span>' : '');
+  $('sonuc').innerHTML =
+    '<div>Yeni: <b>' + say.yeni + '</b> · Güncellenen: <b>' + say['güncellendi'] + '</b> · Atlanan: <b>' + say['atlandı'] + '</b>' +
+    (say.hata ? ' · <span class="hata">Hata: <b>' + say.hata + '</b></span>' : '') + '</div>' +
+    (say.telefonsuz ? '<div class="uyari">' + say.telefonsuz + ' kişinin telefonu yok. "Çalışanlar" sayfasına telefonlarını yazın, sonra Gönderim panelini açın.</div>' : '') +
+    (hatalar.length ? '<div class="ince" style="margin-top:6px">' + hatalar.join('<br>') + '</div>' : '') +
+    '<div style="margin-top:10px"><button onclick="google.script.run.withSuccessHandler(function(){google.script.host.close()}).gonderimPaneli()">📲 Gönderim panelini aç</button> ' +
+    '<button onclick="google.script.host.close()">Kapat</button></div>';
+});
+
+// Yerel test için: TEST_PDF_URL tanımlıysa dosyayı kendiliğinden yükle
+if (window.TEST_PDF_URL) fetch(window.TEST_PDF_URL).then(r => r.arrayBuffer()).then(b => analizEt(new Uint8Array(b))).catch(e => console.error(e));
+</script>
+</body>
+</html>

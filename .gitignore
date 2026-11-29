@@ -1,0 +1,7 @@
+*.pdf
+.env
+.clasp.json
+.clasprc.json
+node_modules/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_blank">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ana:#2f4b7c; }
+  * { box-sizing:border-box; }
+  body { font:13px/1.4 Arial, sans-serif; margin:0; padding:12px; color:#222; }
+  select { width:100%; font-size:13px; padding:5px; }
+  .sayac { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin:10px 0; }
+  .sayac div { border-radius:6px; padding:6px 4px; text-align:center; font-size:11px; }
+  .sayac b { display:block; font-size:18px; }
+  .s-g { background:#eee; } .s-b { background:#fff3c4; } .s-i { background:#c8e6c9; } .s-r { background:#ffcdd2; }
+  .sekme { display:flex; gap:4px; margin-bottom:8px; flex-wrap:wrap; }
+  .sekme button { flex:1; border:1px solid #ccd; background:#fff; border-radius:14px; padding:4px 6px; font-size:11px; cursor:pointer; }
+  .sekme button.secili { background:var(--ana); color:#fff; border-color:var(--ana); }
+  .kisi { border:1px solid #e3e3e3; border-radius:8px; padding:8px; margin-bottom:6px; }
+  .kisi .ust { display:flex; justify-content:space-between; gap:6px; }
+  .kisi .durum { font-size:11px; border-radius:10px; padding:1px 7px; background:#eee; white-space:nowrap; }
+  .d-İmzalandı { background:#c8e6c9 !important; } .d-İtiraz { background:#ffcdd2 !important; }
+  .d-Açıldı, .d-Gönderildi { background:#fff3c4 !important; }
+  .kisi .alt { color:#777; font-size:11px; margin-top:3px; }
+  .btn { display:inline-block; margin-top:6px; background:#25d366; color:#fff; border:0; border-radius:6px; padding:6px 10px; font-size:12px; cursor:pointer; }
+  .btn.hatir { background:#f0a400; }
+  .uyari { background:#fff7e0; color:#8a5a00; padding:8px; border-radius:6px; margin:8px 0; }
+  .ince { color:#777; font-size:11px; }
+  #yenile { float:right; font-size:11px; color:var(--ana); cursor:pointer; }
+</style>
+</head>
+<body>
+<div><span id="yenile">↻ Yenile</span><b>Dönem</b></div>
+<select id="donem"></select>
+<div id="uyari"></div>
+<div class="sayac">
+  <div class="s-g"><b id="nGon">0</b>Gönderilecek</div>
+  <div class="s-b"><b id="nBek">0</b>Bekliyor</div>
+  <div class="s-i"><b id="nImz">0</b>İmzaladı</div>
+  <div class="s-r"><b id="nIti">0</b>İtiraz</div>
+</div>
+<div class="sekme" id="sekme">
+  <button data-f="gon" class="secili">Gönderilecek</button>
+  <button data-f="bek">Bekleyen</button>
+  <button data-f="imz">İmzalayan</button>
+  <button data-f="iti">İtiraz</button>
+  <button data-f="hesap">👤 Hesap linkleri</button>
+</div>
+<div id="liste">Yükleniyor…</div>
+<p class="ince">“Gönder”e basınca 1 gün geçerli yeni bir link üretilir ve WhatsApp hazır mesajla açılır; orada gönder tuşuna siz basarsınız. Süresi dolan ya da imzalanmayan bordrolar için “Bekleyen” sekmesinden yeni link gönderin. Telefonu olmayanlar için “Çalışanlar” sayfasına telefon yazıp ↻ Yenile’ye basın.</p>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+const run = (fn, ...a) => new Promise((ok, red) => google.script.run.withSuccessHandler(ok).withFailureHandler(red)[fn](...a));
+let veri = null, filtre = 'gon';
+
+const grup = d => d === 'İmzalandı' ? 'imz' : d === 'İtiraz' ? 'iti' : (d === 'Hazır' || d === 'Telefon yok') ? 'gon' : 'bek';
+
+async function yukle(donem) {
+  $('liste').textContent = 'Yükleniyor…';
+  try { veri = await run('gonderimListesi', donem || ''); ciz(); }
+  catch (e) { $('liste').innerHTML = '<div class="uyari">' + esc(e.message) + '</div>'; }
+}
+
+// ───── Hesap linkleri (bordrodan bağımsız hesap kurulumu / şifre belirleme) ─────
+let hesaplar = null;
+async function hesapCiz(yeniden) {
+  if (!hesaplar || yeniden) {
+    $('liste').textContent = 'Yükleniyor…';
+    try { hesaplar = await run('hesapListesi'); } catch (e) { $('liste').innerHTML = '<div class="uyari">' + esc(e.message) + '</div>'; return; }
+  }
+  const l = hesaplar.liste.slice().sort((a, b) => a.hazir - b.hazir);
+  $('liste').innerHTML = '<div class="ince" style="margin-bottom:6px">Hesabı hazır olmayanlar üstte. Link 1 gün geçerli; kişi şifresini, onay metinlerini ve güvenlik sorusunu belirler.</div>' +
+    (l.length ? l.map(k => '<div class="kisi"><div class="ust"><b>' + esc(k.ad) + '</b><span class="durum ' + (k.hazir ? 'd-İmzalandı">Hazır' : 'd-Açıldı">Eksik') + '</span></div>' +
+      '<div class="alt">' + (k.hazir ? 'Hesap tamam' : 'Eksik: ' + esc(k.eksik)) + (k.link ? ' · ' + esc(k.link) : '') + '</div>' +
+      (k.telefonVar ? '<button class="btn' + (k.hazir ? ' hatir' : '') + '" data-h="' + esc(k.tc) + '">📲 Hesap linki gönder</button>' : '<div class="alt">⚠ Telefon yok</div>') + '</div>').join('')
+      : '<div class="ince">Çalışanlar sayfasında kimse yok.</div>');
+}
+
+function ciz() {
+  if (filtre === 'hesap') return hesapCiz();
+  $('donem').innerHTML = veri.donemler.map(d => '<option value="' + d + '"' + (d === veri.donem ? ' selected' : '') + '>' + d + '</option>').join('') || '<option>Henüz bordro yok</option>';
+  $('uyari').innerHTML = veri.webVar ? '' : '<div class="uyari">Web uygulaması henüz dağıtılmamış; bağlantılar çalışmaz. Talimattaki 5. adımı yapın.</div>';
+  const say = { gon: 0, bek: 0, imz: 0, iti: 0 };
+  veri.satirlar.forEach(s => say[grup(s.durum)]++);
+  $('nGon').textContent = say.gon; $('nBek').textContent = say.bek; $('nImz').textContent = say.imz; $('nIti').textContent = say.iti;
+  const l = veri.satirlar.filter(s => grup(s.durum) === filtre);
+  $('liste').innerHTML = l.length ? l.map(s => {
+    let btn = '';
+    if (filtre === 'gon') btn = s.telefonVar ? '<button class="btn" data-s="' + s.satir + '" data-t="ilk">📲 WhatsApp\'ta gönder</button>' : '<div class="alt">⚠ Telefon yok</div>';
+    if (filtre === 'bek' || filtre === 'iti') btn = s.telefonVar ? '<button class="btn hatir" data-s="' + s.satir + '" data-t="hatirlat">🔔 Yeni link gönder</button>' : '';
+    return '<div class="kisi"><div class="ust"><b>' + esc(s.ad) + '</b><span class="durum d-' + esc(s.durum) + '">' + esc(s.durum) + '</span></div>' +
+      '<div class="alt">' + esc(s.telefon || 'telefon yok') + (s.gonderildi ? ' · son gönderim: ' + esc(s.gonderildi) : '') + '</div>' + btn + '</div>';
+  }).join('') : '<div class="ince">Bu listede kimse yok.</div>';
+}
+
+$('liste').addEventListener('click', e => {
+  const hb = e.target.closest('button[data-h]');
+  if (hb) {
+    const w = window.open('', '_blank');
+    hb.disabled = true; hb.textContent = 'Link hazırlanıyor…';
+    run('hesapLinkiHazirla', hb.dataset.h).then(c => {
+      if (w) w.location.href = c.url; else window.open(c.url, '_blank');
+      hb.textContent = '✓ WhatsApp açıldı';
+      setTimeout(() => hesapCiz(true), 1200);
+    }).catch(err => {
+      if (w) w.close();
+      hb.disabled = false; hb.textContent = 'Tekrar dene';
+      $('uyari').innerHTML = '<div class="uyari">' + esc(err.message) + '</div>';
+    });
+    return;
+  }
+  const b = e.target.closest('button[data-s]'); if (!b) return;
+  const s = veri.satirlar.find(x => x.satir == b.dataset.s);
+  // Pencereyi tıklama anında aç (engellenmesin), adresi yeni link üretilince ver
+  const w = window.open('', '_blank');
+  b.disabled = true; b.textContent = 'Link hazırlanıyor…';
+  run('linkHazirla', s.satir, b.dataset.t).then(c => {
+    if (w) w.location.href = c.url; else window.open(c.url, '_blank');
+    if (s.durum === 'Hazır' || s.durum === 'Telefon yok') s.durum = 'Gönderildi';
+    s.gonderildi = 'az önce';
+    b.textContent = '✓ WhatsApp açıldı';
+    setTimeout(ciz, 900);
+  }).catch(err => {
+    if (w) w.close();
+    b.disabled = false; b.textContent = 'Tekrar dene';
+    $('uyari').innerHTML = '<div class="uyari">' + esc(err.message) + '</div>';
+  });
+});
+$('sekme').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  filtre = b.dataset.f;
+  [...$('sekme').children].forEach(x => x.classList.toggle('secili', x === b));
+  ciz();
+});
+$('donem').addEventListener('change', e => yukle(e.target.value));
+$('yenile').addEventListener('click', () => filtre === 'hesap' ? hesapCiz(true) : yukle($('donem').value));
+yukle();
+</script>
+</body>
+</html>
