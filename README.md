@@ -1,5 +1,7 @@
 # Bordro İmza
 
+> 🇹🇷 **Türkçe sürüm:** Bu projenin Türkçe belgeli hâli [Releases → Türkçe sürüm](https://github.com/VMG-Emjan/erp-bordro-imza/releases/tag/turkce) altında. *(A Turkish-language edition is available under Releases.)*
+
 An e-payslip (e-bordro) approval and signature flow that runs on Google Sheets + Apps Script.
 
 - Splits a bulk payslip PDF into one file per person by Turkish national ID (TC) number (`Bol.html`).
