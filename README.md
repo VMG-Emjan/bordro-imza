@@ -1,12 +1,12 @@
 # Bordro İmza
 
-Google E-Tablo + Apps Script üzerinde çalışan e-bordro onay ve imza akışı.
+An e-payslip (e-bordro) approval and signature flow that runs on Google Sheets + Apps Script.
 
-- Toplu bordro PDF'ini TC numarasına göre kişi kişi böler (`Bol.html`).
-- Çalışana WhatsApp üzerinden 1 gün geçerli, tek kullanımlık bağlantı gönderir (`Gonder.html`).
-- Çalışan telefonda TC + kendi belirlediği 6 haneli şifreyle giriş yapar, KVKK aydınlatma metnini ve elektronik onay taahhüdünü onaylar, bordroyu inceler ve parmağıyla imzalar (`Imza.html`).
-- Her işlem için SHA-256 özetli bir işlem kaydı üretilir (örnek: `Ornek_Islem_Kaydi_TEST.html`, tamamen uydurma veri).
+- Splits a bulk payslip PDF into one file per person by Turkish national ID (TC) number (`Bol.html`).
+- Sends the employee a single-use link, valid for 1 day, via WhatsApp (`Gonder.html`).
+- The employee logs in on their phone with their TC number and a 6-digit password they set themselves, accepts the KVKK (Turkish personal data protection law) privacy notice and the electronic approval undertaking, reviews the payslip and signs it with a finger (`Imza.html`).
+- A transaction record with a SHA-256 digest is generated for every operation (example: `Ornek_Islem_Kaydi_TEST.html`, entirely made-up data).
 
-Kurulum adımları: [bordro-imza/KURULUM.md](bordro-imza/KURULUM.md)
+Setup steps: [bordro-imza/KURULUM.md](bordro-imza/KURULUM.md)
 
-> Not: Bu depo portföy amaçlıdır. Sunucu tarafı `Kod.gs` dahil edilmemiştir; içerikteki tüm ad ve değerler örnektir.
+> Note: This repository is for portfolio purposes. The server-side `Kod.gs` is not included; all names and values in the content are examples.
